@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Báo cáo đồ án — Bộ phân tích cú pháp DCG cho tiếng Việt</title>
+<style>
+  @page {
+    size: A4;
+    margin: 2cm 2cm 2cm 2cm;
+  }
+  body {
+    font-family: "Times New Roman", "Liberation Serif", Georgia, serif;
+    font-size: 11.5pt;
+    line-height: 1.48;
+    color: #111;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  h1.title {
+    text-align: center;
+    font-size: 18pt;
+    margin-bottom: 4px;
+  }
+  p.subtitle {
+    text-align: center;
+    font-size: 13pt;
+    margin-top: 0;
+    margin-bottom: 18px;
+    color: #333;
+  }
+  h2 {
+    font-size: 13.5pt;
+    border-bottom: 1px solid #444;
+    padding-bottom: 3px;
+    margin-top: 22px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 12pt;
+    margin-top: 14px;
+    page-break-after: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px 0;
+    font-size: 10.5pt;
+  }
+  table.meta {
+    width: 85%;
+    margin: 0 auto 14px auto;
+  }
+  th, td {
+    border: 1px solid #555;
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background-color: #f0f0f0;
+    font-weight: bold;
+  }
+  td.center, th.center {
+    text-align: center;
+  }
+  code, pre {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 9.8pt;
+  }
+  pre {
+    background: #f7f7f7;
+    border: 1px solid #ddd;
+    padding: 8px 10px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .note {
+    background: #fffbe6;
+    border-left: 3px solid #d4a017;
+    padding: 6px 10px;
+    margin: 10px 0;
+    font-size: 10.5pt;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+  table.compact {
+    font-size: 9.5pt;
+  }
+  table.compact th, table.compact td {
+    padding: 3px 6px;
+  }
+</style>
+</head>
+<body>
+
+<h1 class="title">Bộ phân tích cú pháp DCG cho tiếng Việt</h1>
+<p class="subtitle">Báo cáo đồ án</p>
+
+<table class="meta">
+  <thead>
+    <tr>
+      <th>Học phần</th>
+      <th>Lớp</th>
+      <th>Học kỳ / Năm học</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ngôn ngữ học máy tính</td>
+      <td>[Mã lớp, vd: DCT123C1]</td>
+      <td>HK1 / 2026–2027</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Thành viên:</strong><br>
+1. [Họ và tên] — [MSSV]<br>
+2. [Họ và tên] — [MSSV] <em>(xóa dòng này nếu làm cá nhân)</em><br>
+<strong>Môi trường:</strong> SWI-Prolog 11.0.1 (threaded, 64 bits)</p>
+
+<h2>Tóm tắt</h2>
+<p>Đồ án xây dựng một bộ phân tích cú pháp bằng Văn phạm Mệnh đề Xác định (DCG — Definite Clause Grammar) trên SWI-Prolog cho tập con tiếng Việt bao gồm 5 hiện tượng ngữ pháp H1–H5 với từ vựng cố định 60 mục từ (<code>lexicon.pl</code>). Văn phạm phi ngữ cảnh (CFG) được thiết kế theo cấu trúc phân tầng để loại bỏ hoàn toàn đệ quy trái và mơ hồ giả, sau đó chuyển sang DCG trong <code>grammar.pl</code> với các tham số phụ mang thông tin cú pháp (khung động từ, tương thích phó từ mức độ, ràng buộc danh từ chỉ đơn vị <code>unit_for/2</code>, nhóm danh từ cho danh từ xưng hô và cụm giới từ nơi chốn, cờ cụm giới từ của cụm động từ). Bên cạnh 20 câu hạt giống (<code>corpus_seed.pl</code>), đồ án xây dựng thêm 18 câu phái sinh (<code>derived.pl</code>) theo 6 phép biến đổi và 13 ca kiểm thử (<code>tests.pl</code>) gồm 3 câu mơ hồ và 5 cặp chuỗi bị bác bỏ – câu đối chứng. Kết quả đánh giá đạt <strong>20/20</strong> câu hạt giống, <strong>18/18</strong> câu phái sinh và <strong>13/13</strong> ca kiểm thử của nhóm (tổng <strong>51/51</strong> câu đạt, không có cây thiếu, cây thừa hay mơ hồ giả).</p>
+
+<h2>1. Giới thiệu</h2>
+<p>Phân tích cú pháp (syntactic parsing) là bước cốt lõi trong xử lý ngôn ngữ tự nhiên, nhằm ánh xạ một chuỗi từ thành cấu trúc cây cú pháp phản ánh quan hệ ngữ pháp giữa các thành phần câu. Mục tiêu của đồ án là thiết kế văn phạm CFG, hiện thực bộ phân tích cú pháp DCG trong SWI-Prolog để tự động dựng cây cú pháp đúng quy ước và kiểm tra ràng buộc cú pháp thông qua phép hợp nhất (unification).</p>
+<p><strong>Phạm vi ngữ pháp được xử lý (H1–H5):</strong></p>
+<ul>
+  <li><strong>H1:</strong> Câu với nội động từ (<em>mỉm cười, học, làm việc, nghỉ</em>).</li>
+  <li><strong>H2:</strong> Ngoại động từ có tân ngữ là cụm danh từ (<em>đọc, mượn, trả, tìm, xem, nộp, thích, làm, học</em>) và động từ <em>thích</em> nhận bổ ngữ là cụm động từ không có phó từ (<em>thích đọc sách, thích nghỉ</em>).</li>
+  <li><strong>H3:</strong> Cụm danh từ mở rộng với định từ (<em>các, những, mỗi</em>), số từ (<em>một, hai, ba</em>), danh từ chỉ đơn vị (<em>cuốn, quyển, tờ</em> kèm ràng buộc <code>unit_for/2</code>), cụm tính từ (có thể kèm phó từ <em>rất</em>), chỉ định từ (<em>này, đó</em>) và danh từ xưng hô (<em>anh</em>).</li>
+  <li><strong>H4:</strong> Trạng ngữ chỉ thời gian ở đầu câu kèm dấu phẩy (<em>hôm qua, hôm nay, sáng nay, tuần trước, tối qua</em>) và cụm giới từ chỉ nơi chốn (<em>ở, trong, tại</em> + cụm danh từ nơi chốn) gắn vào cuối VP hoặc cuối S.</li>
+  <li><strong>H5:</strong> Phủ định bằng <em>không</em> hoặc <em>chưa</em> đứng ngay trước động từ trong cụm động từ.</li>
+</ul>
+<p><strong>Các hiện tượng nằm ngoài phạm vi:</strong> câu ghép, câu phức có mệnh đề quan hệ, câu hỏi, câu cầu khiến, câu bị động, số từ ngoài <em>một/hai/ba</em>, dấu phẩy ở vị trí khác (liệt kê), từ ngoài 60 mục từ cố định trong <code>lexicon.pl</code> và cụm danh từ chỉ đơn vị ngoài 4 cặp được liệt kê trong <code>unit_for/2</code>.</p>
+
+<h2>2. Văn phạm</h2>
+
+<h3>2.1 Dữ liệu và biểu diễn</h3>
+<p>Từ vựng cố định trong <code>lexicon.pl</code> gồm <strong>60 mục từ</strong> (sự kiện <code>entry/2</code>) chia thành 19 lớp từ, trong đó hai từ có nhiều lớp là <code>'học'</code> (<code>intransitive</code> và <code>transitive</code>) và <code>'thích'</code> (<code>transitive</code> và <code>vp_complement_verb</code>). Vị từ <code>unit_for/2</code> quy định 4 cặp danh từ chỉ đơn vị – danh từ hợp lệ: <em>cuốn sách</em>, <em>cuốn tạp chí</em>, <em>quyển sách</em> và <em>tờ báo</em> (hai danh từ chỉ đơn vị <em>cái</em>, <em>con</em> có trong <code>entry/2</code> nhưng không có cặp hợp lệ nào trong <code>unit_for/2</code>).</p>
+<p>Tập 20 câu hạt giống trong <code>corpus_seed.pl</code> (<code>s01</code>–<code>s20</code>) phân bố theo hiện tượng như sau (một câu có thể mang nhiều nhãn): <strong>H1</strong>: 3 câu (<code>s01, s11, s16</code>); <strong>H2</strong>: 17 câu (<code>s02–s10, s12–s15, s17–s20</code>); <strong>H3</strong>: 10 câu (<code>s02, s04, s06, s07, s08, s12, s15, s17, s18, s20</code>); <strong>H4</strong>: 6 câu (<code>s09–s12, s16, s19</code>); <strong>H5</strong>: 4 câu (<code>s13–s15, s20</code>). Bốn câu <code>s09</code>–<code>s12</code> có cụm nơi chốn ở cuối nên mỗi câu có 2 cây chuẩn (1 cây chính trong <code>seed/4</code> và 1 cây thay thế trong <code>seed_alternative/2</code>).</p>
+
+<p><strong>Ví dụ biểu diễn câu <code>s07</code> theo <code>conventions.pdf</code>:</strong></p>
+<pre>Câu:   Nam đang đọc một cuốn sách rất hay.
+Token: ['nam', 'đang', 'đọc', 'một', 'cuốn', 'sách', 'rất', 'hay']
+Cây:   s(np(pn('nam')),
+         vp(advp(adv('đang')),
+            v('đọc'),
+            np(det(cd('một')),
+               np(np(un('cuốn'), n('sách')),
+                  adjp(adv('rất'), adj('hay'))))))</pre>
+
+<h3>2.2 Văn phạm CFG</h3>
+<p>Ký hiệu khởi đầu là <code>S</code>. Các ký hiệu trung gian (<code>VP_PRE</code>, <code>VP_CORE</code>, <code>VP_POST</code>, <code>VP_COMP</code>, <code>NP_INNER</code>, <code>NP_COMMON</code>, <code>NP_UNIT</code>, <code>NP_POST</code>, <code>DET_ELEM</code>) được dùng để phân tầng cấu trúc, tránh đệ quy trái và tạo cây phẳng đúng quy ước.</p>
+
+<table class="compact">
+  <thead>
+    <tr>
+      <th class="center" style="width:6%">STT</th>
+      <th style="width:52%">Luật CFG</th>
+      <th style="width:42%">Ví dụ cụm từ / Lớp từ vựng</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="center">1</td><td><code>S → NP VP</code></td><td><em>Lan đang mỉm cười</em></td></tr>
+    <tr><td class="center">2</td><td><code>S → NP VP PP</code></td><td><em>Hoa đang học ở nhà</em> (PP gắn S)</td></tr>
+    <tr><td class="center">3</td><td><code>S → ADVP_TIME ',' NP VP</code></td><td><em>Hôm nay, Nam nghỉ</em></td></tr>
+    <tr><td class="center">4</td><td><code>S → ADVP_TIME ',' NP VP PP</code></td><td><em>Sáng nay, Nam học bài ở thư viện</em> (PP gắn S)</td></tr>
+    <tr><td class="center">5</td><td><code>VP → VP_PRE VP_CORE VP_POST</code></td><td><em>đang đọc sách trong thư viện</em></td></tr>
+    <tr><td class="center">6</td><td><code>VP_PRE → ε</code></td><td><em>mượn sách</em> (không có phó từ/phủ định)</td></tr>
+    <tr><td class="center">7</td><td><code>VP_PRE → ADVP</code></td><td><em>đang, đã, rất</em></td></tr>
+    <tr><td class="center">8</td><td><code>VP_PRE → NEG</code></td><td><em>không, chưa</em></td></tr>
+    <tr><td class="center">9</td><td><code>VP_PRE → ADVP NEG</code></td><td><em>đã không, rất không</em></td></tr>
+    <tr><td class="center">10</td><td><code>VP_CORE → V</code></td><td><em>mỉm cười, nghỉ, học</em></td></tr>
+    <tr><td class="center">11</td><td><code>VP_CORE → V NP</code></td><td><em>đọc sách, mượn hai cuốn sách mới</em></td></tr>
+    <tr><td class="center">12</td><td><code>VP_CORE → V VP_COMP</code></td><td><em>thích đọc sách</em></td></tr>
+    <tr><td class="center">13</td><td><code>VP_COMP → V</code></td><td><em>nghỉ, học</em> (bổ ngữ của <em>thích</em>)</td></tr>
+    <tr><td class="center">14</td><td><code>VP_COMP → V NP</code></td><td><em>đọc sách</em> (bổ ngữ của <em>thích</em>)</td></tr>
+    <tr><td class="center">15</td><td><code>VP_POST → ε</code></td><td><em>đang đọc sách</em> (không có PP)</td></tr>
+    <tr><td class="center">16</td><td><code>VP_POST → PP</code></td><td><em>ở thư viện</em> (PP gắn VP)</td></tr>
+    <tr><td class="center">17</td><td><code>ADVP → ADV</code></td><td><em>đang, đã, rất</em></td></tr>
+    <tr><td class="center">18</td><td><code>PP → P NP</code></td><td><em>ở nhà, trong thư viện, tại lớp</em></td></tr>
+    <tr><td class="center">19</td><td><code>NP → PN</code></td><td><em>Lan, Minh, anh ấy</em></td></tr>
+    <tr><td class="center">20</td><td><code>NP → DET_ELEM NP_INNER</code></td><td><em>các sinh viên, hai cuốn sách mới</em></td></tr>
+    <tr><td class="center">21</td><td><code>NP → NP_INNER</code></td><td><em>sách, anh sinh viên đó, tờ báo</em></td></tr>
+    <tr><td class="center">22</td><td><code>NP_INNER → TITLE_N NP_COMMON</code></td><td><em>anh sinh viên đó</em></td></tr>
+    <tr><td class="center">23</td><td><code>NP_INNER → NP_COMMON</code></td><td><em>sinh viên này, sách cũ</em></td></tr>
+    <tr><td class="center">24</td><td><code>NP_INNER → NP_UNIT</code></td><td><em>cuốn sách rất hay, tờ báo</em></td></tr>
+    <tr><td class="center">25</td><td><code>NP_COMMON → COMMON_N NP_POST</code></td><td><em>sinh viên này, bài rất khó</em></td></tr>
+    <tr><td class="center">26</td><td><code>NP_UNIT → UN COMMON_N NP_POST</code></td><td><em>cuốn sách mới, tờ báo</em></td></tr>
+    <tr><td class="center">27</td><td><code>NP_POST → ε | ADJP | DEM | ADJP DEM</code></td><td><em>(rỗng), mới, này, cũ đó</em></td></tr>
+    <tr><td class="center">28</td><td><code>ADJP → ADJ | DEG_ADV ADJ</code></td><td><em>mới, rất hay</em></td></tr>
+    <tr><td class="center">29</td><td><code>DET_ELEM → DET | CD</code></td><td><em>các, những, mỗi, một, hai, ba</em></td></tr>
+    <tr><td class="center">30</td><td>Luật từ vựng: <code>ADVP_TIME</code>, <code>NEG</code>, <code>V</code>, <code>ADV</code>, <code>DEG_ADV</code>, <code>PN</code>, <code>TITLE_N</code>, <code>COMMON_N</code>, <code>UN</code>, <code>DET</code>, <code>CD</code>, <code>ADJ</code>, <code>DEM</code>, <code>P</code></td><td>Tra lớp tương ứng trong <code>entry/2</code> của <code>lexicon.pl</code> (xem bảng đối chiếu Mục 2.3)</td></tr>
+  </tbody>
+</table>
+
+<p><strong>Luật gây mơ hồ:</strong> Sự mơ hồ cú pháp có chủ đích sinh ra từ cặp luật <code>S → NP VP</code> (kết hợp <code>VP_POST → PP</code>) và <code>S → NP VP PP</code> (tương tự cho câu có <code>ADVP_TIME</code>). Khi câu kết thúc bằng một cụm giới từ chỉ nơi chốn, cụm này có thể gắn vào VP (bổ nghĩa cho động từ) hoặc gắn trực tiếp vào S (bổ nghĩa cho cả câu). Ví dụ, câu <code>s11</code> <em>Hoa đang học ở nhà</em> tạo ra đúng 2 cây:</p>
+<pre>Cây 1 (PP gắn VP): s(np(pn('hoa')), vp(advp(adv('đang')), v('học'), pp(p('ở'), np(n('nhà')))))
+Cây 2 (PP gắn S):  s(np(pn('hoa')), vp(advp(adv('đang')), v('học')), pp(p('ở'), np(n('nhà'))))</pre>
+
+<p><strong>Vấn đề đệ quy trái:</strong> Trong cách viết CFG tự nhiên cho cụm danh từ (chẳng hạn <code>NP → NP ADJP</code> hay <code>NP → NP DEM</code> để dựng dạng cây lồng <code>np(np(un(U), n(N)), ADJP)</code>), luật sẽ bị đệ quy trái trực tiếp và làm DCG trong Prolog lặp vô hạn. Văn phạm trên đã loại bỏ hoàn toàn đệ quy trái bằng cách tách phân tầng <code>NP → NP_INNER → NP_UNIT → UN COMMON_N NP_POST</code> (mỗi nhánh đều tiêu thụ ít nhất một token ở bên trái trước khi đệ quy hoặc dừng).</p>
+
+<h3>2.3 Chuyển CFG thành DCG</h3>
+<p>Mỗi luật CFG ở Mục 2.2 được chuyển tương ứng sang luật DCG trong <code>grammar.pl</code>. Để dựng đúng cấu trúc cây phẳng cho <code>vp(...)</code> và cấu trúc lồng có điều kiện cho <code>np(np(un(U), n(N)), ...)</code>, văn phạm dùng phép ghép danh sách <code>append/3</code> và toán tử <code>=..</code> (univ) trong điều kiện <code>{ ... }</code>.</p>
+
+<table class="compact">
+  <thead>
+    <tr>
+      <th class="center" style="width:6%">STT</th>
+      <th style="width:34%">Luật CFG</th>
+      <th style="width:60%">Luật DCG trong <code>grammar.pl</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="center">1</td><td><code>S → NP VP</code></td><td><code>s(s(NP, VP)) --&gt; np(NP, _), vp(VP, _).</code></td></tr>
+    <tr><td class="center">2</td><td><code>S → NP VP PP</code></td><td><code>s(s(NP, VP, PP)) --&gt; np(NP, _), vp(VP, no_pp), pp(PP).</code></td></tr>
+    <tr><td class="center">3</td><td><code>S → ADVP_TIME ',' NP VP</code></td><td><code>s(s(AdvT, ',', NP, VP)) --&gt; advp_time(AdvT), [','], np(NP, _), vp(VP, _).</code></td></tr>
+    <tr><td class="center">4</td><td><code>S → ADVP_TIME ',' NP VP PP</code></td><td><code>s(s(AdvT, ',', NP, VP, PP)) --&gt; advp_time(AdvT), [','], np(NP, _), vp(VP, no_pp), pp(PP).</code></td></tr>
+    <tr><td class="center">5</td><td><code>VP → VP_PRE VP_CORE VP_POST</code></td><td><code>vp(VP, PPFlag) --&gt; vp_pre(Pre, AdvKind), vp_core(Core, AdvKind), vp_post(Post, PPFlag), { append(Pre, Core, Tmp), append(Tmp, Post, Children), VP =.. [vp | Children] }.</code></td></tr>
+    <tr><td class="center">6–9</td><td><code>VP_PRE → ε | ADVP | NEG | ADVP NEG</code></td><td><code>vp_pre([], any_adv) --&gt; [].</code><br><code>vp_pre([AdvP], AdvKind) --&gt; advp(AdvP, AdvKind).</code><br><code>vp_pre([Neg], any_adv) --&gt; neg(Neg).</code><br><code>vp_pre([advp(adv(A)), neg(N)], AdvKind) --&gt; advp(advp(adv(A)), AdvKind), neg(neg(N)), { adv_neg_compat(A, N) }.</code></td></tr>
+    <tr><td class="center">10–12</td><td><code>VP_CORE → V | V NP | V VP_COMP</code></td><td><code>vp_core([V], AdvKind) --&gt; v(V, intransitive, AdvKind).</code><br><code>vp_core([V, NP], AdvKind) --&gt; v(V, transitive, AdvKind), np(NP, _).</code><br><code>vp_core([V, VPComp], AdvKind) --&gt; v(V, vp_complement_verb, AdvKind), vp_comp(VPComp).</code></td></tr>
+    <tr><td class="center">13–14</td><td><code>VP_COMP → V | V NP</code></td><td><code>vp_comp(vp(V)) --&gt; v(V, intransitive, any_adv).</code><br><code>vp_comp(vp(V, NP)) --&gt; v(V, transitive, any_adv), np(NP, _).</code></td></tr>
+    <tr><td class="center">15–16</td><td><code>VP_POST → ε | PP</code></td><td><code>vp_post([], no_pp) --&gt; [].</code><br><code>vp_post([PP], with_pp) --&gt; pp(PP).</code></td></tr>
+    <tr><td class="center">17</td><td><code>ADVP → ADV</code></td><td><code>advp(advp(adv(W)), any_adv) --&gt; [W], { entry(W, aspect_adverb) }.</code><br><code>advp(advp(adv(W)), degree_only) --&gt; [W], { entry(W, degree_adverb) }.</code></td></tr>
+    <tr><td class="center">18</td><td><code>PP → P NP</code></td><td><code>pp(pp(P, NP)) --&gt; p(P), np(NP, place).</code></td></tr>
+    <tr><td class="center">19–21</td><td><code>NP → PN | DET_ELEM NP_INNER | NP_INNER</code></td><td><code>np(np(PN), pn) --&gt; pn(PN).</code><br><code>np(np(Det, Inner), Class) --&gt; det_elem(Det), np_inner(Inner, Class).</code><br><code>np(Inner, Class) --&gt; np_inner(Inner, Class).</code></td></tr>
+    <tr><td class="center">22–24</td><td><code>NP_INNER → TITLE_N NP_COMMON | NP_COMMON | NP_UNIT</code></td><td><code>np_inner(np(Title, PersonNP), person) --&gt; title_n(Title), np_common(PersonNP, person).</code><br><code>np_inner(NP, Class) --&gt; np_common(NP, Class).</code><br><code>np_inner(NP, Class) --&gt; np_unit(NP, Class).</code></td></tr>
+    <tr><td class="center">25</td><td><code>NP_COMMON → COMMON_N NP_POST</code></td><td><code>np_common(NP, Class) --&gt; common_n(N, Class), np_post(Post), { NP =.. [np, N | Post] }.</code></td></tr>
+    <tr><td class="center">26</td><td><code>NP_UNIT → UN COMMON_N NP_POST</code></td><td><code>np_unit(NP, Class) --&gt; un(un(U)), common_n(n(N), Class), { unit_for(U, N) }, np_post(Post), { (Post = [] -&gt; NP = np(un(U), n(N)) ; NP =.. [np, np(un(U), n(N)) | Post]) }.</code></td></tr>
+    <tr><td class="center">27</td><td><code>NP_POST → ε | ADJP | DEM | ADJP DEM</code></td><td><code>np_post([]) --&gt; [].</code><br><code>np_post([AdjP]) --&gt; adjp(AdjP).</code><br><code>np_post([Dem]) --&gt; dem(Dem).</code><br><code>np_post([AdjP, Dem]) --&gt; adjp(AdjP), dem(Dem).</code></td></tr>
+    <tr><td class="center">28</td><td><code>ADJP → ADJ | DEG_ADV ADJ</code></td><td><code>adjp(adjp(Adj)) --&gt; adj(Adj).</code><br><code>adjp(adjp(adv(Adv), Adj)) --&gt; [Adv], { entry(Adv, degree_adverb) }, adj(Adj).</code></td></tr>
+    <tr><td class="center">29</td><td><code>DET_ELEM → DET | CD</code></td><td><code>det_elem(det(W)) --&gt; [W], { entry(W, determiner) }.</code><br><code>det_elem(det(cd(W))) --&gt; [W], { entry(W, cardinal) }.</code></td></tr>
+    <tr><td class="center">30</td><td>Luật từ vựng</td><td><code>advp_time//1</code> (<code>time_adverb</code>), <code>neg//1</code> (<code>negation</code>), <code>v//3</code> (<code>intransitive</code>, <code>transitive</code>, <code>vp_complement_verb</code>), <code>pn//1</code> (<code>proper_name</code>; <code>pronoun</code>), <code>title_n//1</code> (<code>title_noun</code>), <code>common_n//2</code> (<code>person_noun</code>/<code>object_noun</code>/<code>place_noun</code>), <code>un//1</code> (<code>unit_noun</code>), <code>adj//1</code> (<code>adjective</code>), <code>dem//1</code> (<code>demonstrative</code>), <code>p//1</code> (<code>preposition</code>).</td></tr>
+  </tbody>
+</table>
+
+<h3>2.4 Tham số phụ mang thông tin cú pháp</h3>
+<p>Ngoài tham số đầu tiên chứa cây cú pháp, văn phạm DCG sử dụng các tham số phụ mang thông tin cú pháp để hợp nhất và bác bỏ chuỗi sai ngữ pháp mà CFG thuần túy ở Mục 2.2 vẫn chấp nhận:</p>
+<ol>
+  <li><strong>Khung tiểu loại động từ (<code>Frame</code> trong <code>v//3</code>):</strong> Phân biệt <code>intransitive</code>, <code>transitive</code> và <code>vp_complement_verb</code>; được hợp nhất tại <code>vp_core//2</code> và <code>vp_comp//1</code>. Nhờ đó, nội động từ không nhận tân ngữ NP còn ngoại động từ bắt buộc có NP.
+    <br><em>Chuỗi bị bác bỏ:</em> <code>['an', 'đang', 'mỉm cười', 'báo']</code> → <code>[]</code>; <em>Câu đối chứng:</em> <code>['an', 'đang', 'xem', 'báo']</code> (1 cây).</li>
+  <li><strong>Ràng buộc danh từ chỉ đơn vị – danh từ (<code>unit_for(U, N)</code> trong <code>np_unit//2</code>):</strong> Hợp nhất cặp token <code>U</code> (từ <code>un(un(U))</code>) và <code>N</code> (từ <code>common_n(n(N), Class)</code>) với bảng <code>unit_for/2</code> của <code>lexicon.pl</code>.
+    <br><em>Chuỗi bị bác bỏ:</em> <code>['nam', 'mượn', 'tờ', 'sách']</code> → <code>[]</code>; <em>Câu đối chứng:</em> <code>['nam', 'mượn', 'cuốn', 'sách']</code> (1 cây).</li>
+  <li><strong>Tương thích phó từ mức độ (<code>AdvKind</code> giữa <code>vp_pre//2</code> và <code>v//3</code>):</strong> <code>advp//2</code> gắn nhãn <code>degree_only</code> cho <code>'rất'</code>; nhãn này được truyền sang <code>vp_core//2</code> rồi kiểm tra qua <code>verb_adv_compat(W, AdvKind)</code> để chỉ cho phép <code>'rất'</code> đứng trước <code>'thích'</code>.
+    <br><em>Chuỗi bị bác bỏ:</em> <code>['lan', 'rất', 'đọc', 'sách']</code> → <code>[]</code>; <em>Câu đối chứng:</em> <code>['lan', 'rất', 'thích', 'sách']</code> (1 cây).</li>
+  <li><strong>Nhóm ngữ nghĩa/cú pháp của danh từ (<code>Class</code> trong <code>np//2</code>, <code>common_n//2</code>):</strong> Mang giá trị <code>pn</code>, <code>person</code>, <code>object</code> hoặc <code>place</code>. Được hợp nhất với <code>person</code> trong <code>np_inner//2</code> sau danh từ xưng hô <code>'anh'</code>, và với <code>place</code> trong <code>pp//1</code> sau giới từ nơi chốn.
+    <br><em>Chuỗi bị bác bỏ:</em> <code>['anh', 'sách', 'đang', 'học']</code> và <code>['hoa', 'đang', 'học', 'ở', 'sách']</code> → <code>[]</code>; <em>Câu đối chứng:</em> <code>['anh', 'sinh viên', 'đang', 'học']</code> (1 cây) và <code>['hoa', 'đang', 'học', 'ở', 'lớp']</code> (2 cây).</li>
+  <li><strong>Cờ cụm giới từ trong VP (<code>PPFlag</code> trong <code>vp//2</code>):</strong> Hợp nhất <code>no_pp</code> trong các luật <code>s(s(..., VP, PP))</code> để đảm bảo một câu chỉ gắn tối đa một cụm PP nơi chốn (hoặc trong VP hoặc ngoài S), ngăn chặn lặp PP và ngăn mơ hồ giả.</li>
+</ol>
+
+<h2>3. Dữ liệu</h2>
+
+<h3>3.1 Câu phái sinh</h3>
+<p>Tệp <code>derived.pl</code> gồm <strong>18 bản ghi <code>derived/5</code></strong> (3 câu cho mỗi phép trong 6 phép biến đổi, mỗi phép lấy từ 3 câu gốc khác nhau trong <code>corpus_seed.pl</code> và không dùng lại hai ví dụ mẫu <code>s16_neg</code>, <code>s03_loc</code>). Với mỗi câu, nhóm áp dụng đúng một phép biến đổi lên cây gốc theo bảng Mục 3.2 của yêu cầu đồ án và tự viết toàn bộ cây chuẩn theo <code>conventions.pdf</code> (các câu gốc thuộc <code>s09</code>–<code>s12</code> hoặc câu áp dụng phép <code>loc</code> đều có 2 cây chuẩn).</p>
+
+<p><strong>Ví dụ đầy đủ — Phép <code>loc</code> trên câu gốc <code>s18</code>:</strong></p>
+<ul>
+  <li><strong>Câu gốc (<code>s18</code>):</strong> <em>An tìm ba quyển sách cũ.</em> — <code>['an', 'tìm', 'ba', 'quyển', 'sách', 'cũ']</code> (1 cây chuẩn).</li>
+  <li><strong>Phép biến đổi (<code>loc</code>):</strong> Thêm cụm giới từ chỉ nơi chốn <em>ở thư viện</em> vào cuối câu (gắn vào VP hoặc gắn vào S).</li>
+  <li><strong>Câu phái sinh (<code>s18_loc</code>):</strong> <em>An tìm ba quyển sách cũ ở thư viện.</em> — <code>['an', 'tìm', 'ba', 'quyển', 'sách', 'cũ', 'ở', 'thư viện']</code>.</li>
+  <li><strong>Hai cây chuẩn:</strong>
+<pre>Cây A (PP gắn VP):
+s(np(pn('an')), vp(v('tìm'), np(det(cd('ba')), np(np(un('quyển'), n('sách')), adjp(adj('cũ')))), pp(p('ở'), np(n('thư viện')))))
+Cây B (PP gắn S):
+s(np(pn('an')), vp(v('tìm'), np(det(cd('ba')), np(np(un('quyển'), n('sách')), adjp(adj('cũ'))))), pp(p('ở'), np(n('thư viện'))))</pre>
+  </li>
+</ul>
+
+<table>
+  <thead>
+    <tr>
+      <th class="center">STT</th>
+      <th>Mã</th>
+      <th class="center">Số câu phái sinh</th>
+      <th>Mã các câu gốc đã dùng</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="center">1</td><td><code>subst</code></td><td class="center">3</td><td><code>s01</code>, <code>s07</code>, <code>s10</code> (<code>s10_subst</code> có 2 cây chuẩn)</td></tr>
+    <tr><td class="center">2</td><td><code>neg</code></td><td class="center">3</td><td><code>s04</code>, <code>s17</code>, <code>s19</code></td></tr>
+    <tr><td class="center">3</td><td><code>time</code></td><td class="center">3</td><td><code>s05</code>, <code>s11</code> (<code>s11_time</code> có 2 cây chuẩn), <code>s13</code></td></tr>
+    <tr><td class="center">4</td><td><code>loc</code></td><td class="center">3</td><td><code>s02</code>, <code>s14</code>, <code>s18</code> (cả 3 đều có 2 cây chuẩn)</td></tr>
+    <tr><td class="center">5</td><td><code>dem</code></td><td class="center">3</td><td><code>s05</code>, <code>s17</code>, <code>s20</code></td></tr>
+    <tr><td class="center">6</td><td><code>adjp</code></td><td class="center">3</td><td><code>s15</code>, <code>s17</code>, <code>s20</code></td></tr>
+    <tr><td class="center"></td><td><strong>Tổng</strong></td><td class="center"><strong>18</strong></td><td></td></tr>
+  </tbody>
+</table>
+
+<h3>3.2 Bộ kiểm thử của nhóm</h3>
+<p>Tệp <code>tests.pl</code> gồm <strong>13 ca <code>test_case/3</code></strong> (<code>tc01</code>–<code>tc13</code>, không trùng <code>t01</code>–<code>t03</code> trong đề):</p>
+<ul>
+  <li><strong>3 câu mơ hồ (<code>tc01</code>–<code>tc03</code>):</strong>
+    <ul>
+      <li><code>tc01</code> (<em>Giảng viên đang làm việc tại thư viện</em>): 2 cây do cụm <code>pp(p('tại'), np(n('thư viện')))</code> gắn vào VP nội động từ hoặc gắn vào S.</li>
+      <li><code>tc02</code> (<em>Tối qua, những sinh viên này xem tờ báo mới ở nhà</em>): 2 cây do cụm <code>pp(p('ở'), np(n('nhà')))</code> gắn vào VP ngoại động từ hoặc gắn vào S (kết hợp trạng ngữ thời gian đầu câu và NP mở rộng).</li>
+      <li><code>tc03</code> (<em>Lan rất thích đọc sách trong thư viện</em>): 2 cây do bổ ngữ VP của <em>thích</em> không chứa PP, nên <code>pp(p('trong'), np(n('thư viện')))</code> gắn vào VP ngoài hoặc gắn vào S.</li>
+    </ul>
+  </li>
+  <li><strong>5 cặp chuỗi bị bác bỏ – câu đối chứng (<code>tc04</code>–<code>tc13</code>):</strong>
+    <ul>
+      <li><code>tc04</code>/<code>tc05</code> (<em>An đang mỉm cười báo</em> vs <em>An đang xem báo</em>): bị chặn bởi tham số khung động từ (<code>mỉm cười</code> là <code>intransitive</code>).</li>
+      <li><code>tc06</code>/<code>tc07</code> (<em>Nam mượn tờ sách</em> vs <em>Nam mượn cuốn sách</em>): bị chặn bởi ràng buộc <code>unit_for/2</code>.</li>
+      <li><code>tc08</code>/<code>tc09</code> (<em>Lan rất đọc sách</em> vs <em>Lan rất thích sách</em>): bị chặn bởi tham số <code>AdvKind = degree_only</code> và <code>verb_adv_compat/2</code>.</li>
+      <li><code>tc10</code>/<code>tc11</code> (<em>Anh sách đang học</em> vs <em>Anh sinh viên đang học</em>): bị chặn bởi tham số nhóm danh từ <code>person</code> sau danh từ xưng hô <em>anh</em>.</li>
+      <li><code>tc12</code>/<code>tc13</code> (<em>Hoa đang học ở sách</em> vs <em>Hoa đang học ở lớp</em>): bị chặn bởi tham số nhóm danh từ <code>place</code> trong cụm giới từ nơi chốn.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>4. Kết quả</h2>
+<p>Chạy đối chiếu toàn bộ 51 câu trên cả ba tập bằng SWI-Prolog 11.0.1 theo tiêu chí Mục 4.3 của yêu cầu đồ án (đạt khi <em>thiếu = 0</em> và <em>thừa = 0</em>; bảng từng câu chi tiết đặt ở Phụ lục A):</p>
+
+<table>
+  <thead>
+    <tr><th>Tập</th><th class="center">Số câu</th><th class="center">Số câu đạt</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Hạt giống (<code>corpus_seed.pl</code>)</td><td class="center">20</td><td class="center">20</td></tr>
+    <tr><td>Phái sinh (<code>derived.pl</code>)</td><td class="center">18</td><td class="center">18</td></tr>
+    <tr><td>Kiểm thử của nhóm (<code>tests.pl</code>)</td><td class="center">13</td><td class="center">13</td></tr>
+    <tr><td><strong>Tổng cộng</strong></td><td class="center"><strong>51</strong></td><td class="center"><strong>51</strong></td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr><th>Hiện tượng (tập hạt giống)</th><th class="center">Số câu</th><th class="center">Số câu đạt</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>H1</td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td>H2</td><td class="center">17</td><td class="center">17</td></tr>
+    <tr><td>H3</td><td class="center">10</td><td class="center">10</td></tr>
+    <tr><td>H4</td><td class="center">6</td><td class="center">6</td></tr>
+    <tr><td>H5</td><td class="center">4</td><td class="center">4</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr><th>Phép biến đổi (tập phái sinh)</th><th class="center">Số câu</th><th class="center">Số câu đạt</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>subst</code></td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td><code>neg</code></td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td><code>time</code></td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td><code>loc</code></td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td><code>dem</code></td><td class="center">3</td><td class="center">3</td></tr>
+    <tr><td><code>adjp</code></td><td class="center">3</td><td class="center">3</td></tr>
+  </tbody>
+</table>
+
+<h2>5. Phân tích lỗi</h2>
+<p>Tất cả <strong>51/51 câu</strong> trên cả ba tập (hạt giống, phái sinh, kiểm thử của nhóm) đều đạt chuẩn (<code>Thiếu = 0</code>, <code>Thừa = 0</code>) và <strong>không xuất hiện mơ hồ giả</strong> (không có câu nào sinh ra hai cây giống hệt nhau). Không có câu chưa đạt nào cần liệt kê trong bảng lỗi:</p>
+
+<table>
+  <thead>
+    <tr><th>Mã câu</th><th>Thiếu/Thừa</th><th>Nguyên nhân</th><th>Giải thích</th></tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="4" class="center"><em>Không có câu chưa đạt (51/51 câu đạt; 0 cây thiếu, 0 cây thừa, 0 mơ hồ giả).</em></td></tr>
+  </tbody>
+</table>
+
+<p>Ngoài ra, văn phạm cũng được kiểm tra thêm với 28 chuỗi sai ngữ pháp (sai trật tự từ, thiếu dấu phẩy sau trạng ngữ thời gian, thiếu thành phần, từ ngoài từ vựng, sai cặp <code>unit_for/2</code>, lặp PP) và 12 câu thăm dò mở rộng trong phạm vi H1–H5; tất cả đều dừng nhanh, bác bỏ đúng chuỗi sai và tạo đúng số cây kỳ vọng.</p>
+
+<h2>6. Kết luận</h2>
+<p>Đồ án đã hoàn thành việc thiết kế văn phạm CFG, chuyển đổi sang DCG trong SWI-Prolog với các tham số phụ mang thông tin cú pháp, xây dựng đầy đủ 18 câu phái sinh và 13 ca kiểm thử, đồng thời đạt 100% độ chính xác (51/51 câu) trên toàn bộ dữ liệu đánh giá.</p>
+<p><strong>Hạn chế:</strong> Văn phạm hiện giới hạn trong 60 mục từ cố định và phạm vi câu đơn H1–H5; chưa xử lý câu ghép, liên từ đẳng lập (<em>và, nhưng</em>), mệnh đề quan hệ, câu hỏi, vị trí trạng ngữ thời gian ở cuối câu, hay tính đa nghĩa phức tạp ngoài <code>'học'</code> và <code>'thích'</code>. Tương tự, tập dữ liệu phái sinh chỉ biến đổi từng bước đơn lẻ từ 20 câu hạt giống nên chưa bao quát tổ hợp chồng nhiều phép biến đổi cùng lúc.</p>
+
+<h2>Đóng góp của thành viên</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width:28%">Thành viên</th>
+      <th style="width:36%">Phần việc đã thực hiện</th>
+      <th style="width:36%">Minh chứng (tệp, luật, mã câu, mục báo cáo)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>[Họ và tên, MSSV]</td>
+      <td>[Mô tả phần việc đã thực hiện]</td>
+      <td><code>grammar.pl</code>, <code>derived.pl</code>, <code>tests.pl</code>, Mục 1–6 &amp; Phụ lục A–C</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Tài liệu tham khảo</h2>
+<ol>
+  <li>Tài liệu đồ án học phần Ngôn ngữ học máy tính: <em>Yêu cầu đồ án (requirements.pdf)</em> và <em>Quy ước token, dữ liệu và cây cú pháp (conventions.pdf)</em>, HK1/2026–2027.</li>
+  <li>SWI-Prolog Reference Manual — Definite Clause Grammars (DCGs), <a href="https://www.swi-prolog.org">https://www.swi-prolog.org</a>.</li>
+  <li>Daniel Jurafsky &amp; James H. Martin, <em>Speech and Language Processing</em> (3rd ed. draft), chương Constituency Grammars.</li>
+</ol>
+
+<div class="page-break"></div>
+<h2>Phụ lục A — Bảng đối chiếu từng câu</h2>
+
+<table class="compact">
+  <thead>
+    <tr>
+      <th>Tập</th>
+      <th>Mã câu</th>
+      <th>Câu</th>
+      <th class="center">Kỳ vọng</th>
+      <th class="center">Trả về</th>
+      <th class="center">Khớp</th>
+      <th class="center">Đạt?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Hạt giống</td><td><code>s01</code></td><td>Lan đang mỉm cười.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s02</code></td><td>Các sinh viên đang làm bài.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s03</code></td><td>Lan đang đọc sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s04</code></td><td>Minh mượn hai cuốn sách mới.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s05</code></td><td>Hoa đã trả sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s06</code></td><td>Anh sinh viên đó rất thích đọc sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s07</code></td><td>Nam đang đọc một cuốn sách rất hay.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s08</code></td><td>Anh ấy đang tìm một cuốn tạp chí cũ.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s09</code></td><td>Sáng nay, Nam học bài ở thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s10</code></td><td>Hôm qua, Minh mượn sách ở thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s11</code></td><td>Hoa đang học ở nhà.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s12</code></td><td>Các sinh viên đang đọc sách trong thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s13</code></td><td>Lan không đọc sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s14</code></td><td>Minh chưa trả sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s15</code></td><td>Sinh viên này không nộp bài.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s16</code></td><td>Hôm nay, Nam nghỉ.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s17</code></td><td>Sinh viên này mượn một cuốn sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s18</code></td><td>An tìm ba quyển sách cũ.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s19</code></td><td>Tuần trước, Minh trả tạp chí.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Hạt giống</td><td><code>s20</code></td><td>Nam không mượn tờ báo.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+
+    <tr><td>Phái sinh</td><td><code>s01_subst</code></td><td>Hoa đang mỉm cười.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s07_subst</code></td><td>Nam đang đọc một cuốn tạp chí rất hay.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s10_subst</code></td><td>Hôm qua, Minh mượn sách trong thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s04_neg</code></td><td>Minh không mượn hai cuốn sách mới.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s17_neg</code></td><td>Sinh viên này chưa mượn một cuốn sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s19_neg</code></td><td>Tuần trước, Minh chưa trả tạp chí.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s05_time</code></td><td>Hôm qua, Hoa đã trả sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s11_time</code></td><td>Tối qua, Hoa đang học ở nhà.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s13_time</code></td><td>Hôm nay, Lan không đọc sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s02_loc</code></td><td>Các sinh viên đang làm bài trong lớp.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s14_loc</code></td><td>Minh chưa trả sách tại thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s18_loc</code></td><td>An tìm ba quyển sách cũ ở thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s05_dem</code></td><td>Hoa đã trả sách đó.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s17_dem</code></td><td>Sinh viên này mượn một cuốn sách đó.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s20_dem</code></td><td>Nam không mượn tờ báo này.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s15_adjp</code></td><td>Sinh viên này không nộp bài rất khó.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s17_adjp</code></td><td>Sinh viên này mượn một cuốn sách hay.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Phái sinh</td><td><code>s20_adjp</code></td><td>Nam không mượn tờ báo cũ.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+
+    <tr><td>Kiểm thử</td><td><code>tc01</code></td><td>Giảng viên đang làm việc tại thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc02</code></td><td>Tối qua, những sinh viên này xem tờ báo mới ở nhà.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc03</code></td><td>Lan rất thích đọc sách trong thư viện.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc04</code></td><td><code>['an', 'đang', 'mỉm cười', 'báo']</code> (bác bỏ)</td><td class="center">0</td><td class="center">0</td><td class="center">0</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc05</code></td><td>An đang xem báo.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc06</code></td><td><code>['nam', 'mượn', 'tờ', 'sách']</code> (bác bỏ)</td><td class="center">0</td><td class="center">0</td><td class="center">0</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc07</code></td><td>Nam mượn cuốn sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc08</code></td><td><code>['lan', 'rất', 'đọc', 'sách']</code> (bác bỏ)</td><td class="center">0</td><td class="center">0</td><td class="center">0</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc09</code></td><td>Lan rất thích sách.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc10</code></td><td><code>['anh', 'sách', 'đang', 'học']</code> (bác bỏ)</td><td class="center">0</td><td class="center">0</td><td class="center">0</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc11</code></td><td>Anh sinh viên đang học.</td><td class="center">1</td><td class="center">1</td><td class="center">1</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc12</code></td><td><code>['hoa', 'đang', 'học', 'ở', 'sách']</code> (bác bỏ)</td><td class="center">0</td><td class="center">0</td><td class="center">0</td><td class="center">có</td></tr>
+    <tr><td>Kiểm thử</td><td><code>tc13</code></td><td>Hoa đang học ở lớp.</td><td class="center">2</td><td class="center">2</td><td class="center">2</td><td class="center">có</td></tr>
+  </tbody>
+</table>
+
+<h2>Phụ lục B — Cách chạy</h2>
+<p>Mở SWI-Prolog trong thư mục chứa <code>grammar.pl</code> và <code>lexicon.pl</code>, nạp văn phạm và chạy truy vấn:</p>
+<pre>?- [grammar].
+?- findall(T, phrase(s(T), ['lan', 'đang', 'mỉm cười']), Ts),
+   length(Ts, N).
+?- phrase(s(s(np(pn('lan')), vp(advp(adv('đang')), v('mỉm cười')))),
+          ['lan', 'đang', 'mỉm cười']).</pre>
+
+<h2>Phụ lục C — Danh mục sản phẩm nộp</h2>
+<table>
+  <thead>
+    <tr><th>Tệp</th><th>Nội dung</th><th class="center">Đã có</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>report.pdf</code></td><td>Báo cáo này</td><td class="center">&#9745;</td></tr>
+    <tr><td><code>grammar.pl</code></td><td>Văn phạm DCG, ký hiệu khởi đầu <code>s//1</code>; nạp không lỗi, không cảnh báo</td><td class="center">&#9745;</td></tr>
+    <tr><td><code>lexicon.pl</code></td><td>Bản sao chính xác tệp được cung cấp</td><td class="center">&#9745;</td></tr>
+    <tr><td><code>corpus_seed.pl</code></td><td>Bản sao chính xác tệp được cung cấp</td><td class="center">&#9745;</td></tr>
+    <tr><td><code>derived.pl</code></td><td>18 bản ghi <code>derived/5</code> (3 cho mỗi phép biến đổi)</td><td class="center">&#9745;</td></tr>
+    <tr><td><code>tests.pl</code></td><td>3 câu mơ hồ và 5 cặp chuỗi bị bác bỏ – câu đối chứng</td><td class="center">&#9745;</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>
