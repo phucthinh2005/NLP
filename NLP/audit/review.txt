@@ -1,0 +1,141 @@
+KẾT QUẢ KIỂM TRA VĂN PHẠM DCG — 07/12/2026
+
+Đã đọc: requirements.md, conventions.md, report.md, report_template.md;
+requirements.pdf (11 trang), conventions.pdf (5 trang), report_template.pdf
+(4 trang); grammar.pl, lexicon.pl, corpus_seed.pl, derived.pl, tests.pl.
+Các PDF là bản ảnh, đã dựng và đọc trực tiếp 20 trang. Các quy định nội dung
+được đối chiếu không có khác biệt đáng kể giữa PDF và Markdown.
+Môi trường thực chạy: SWI-Prolog 11.0.1, x64-win64.
+Không sửa các tài liệu và mã nguồn ban đầu. File kiểm tra nằm riêng trong audit/.
+
+1. KẾT QUẢ ĐÃ XÁC MINH
+
+- Nạp cả 5 file Prolog không có lỗi/cảnh báo.
+- Hạt giống: 20/20 câu, tổng 24 cây chuẩn.
+- Phái sinh: 18/18 câu, tổng 25 cây chuẩn.
+- tests.pl: 13/13 ca, tổng 12 cây kỳ vọng (5 ca bác bỏ).
+- Tổng hiện có: 51/51 ca, 61 cây kỳ vọng/trả về, không thiếu/thừa/lặp cây.
+- Cây chuẩn đều ground, chuỗi lá khớp Tokens; các file .pl đúng Unicode NFC.
+- Mỗi phép subst, neg, time, loc, dem, adjp có đúng 3 bản ghi, từ 3 parent khác
+  nhau. Không dùng 2 ví dụ mẫu bị loại khỏi số lượng tối thiểu.
+- Đã tái dựng độc lập phép biến đổi từ cây hạt giống: cả 18 bản ghi phái sinh
+  đều đúng thao tác, đúng token, đủ tập cây chuẩn.
+- Phân bố H1–H5 đúng số liệu báo cáo: 3, 17, 10, 6, 4.
+- 649 trường hợp sinh bằng đúng một phép biến đổi lên seed: 649/649 khớp
+  chính xác tập cây độc lập; không mơ hồ giả, không sai chuỗi lá.
+  Gồm subst 325, neg 14, time 80, loc 144, dem 34, adjp 52.
+  Đây là bộ kiểm tra có giới hạn, không phải toàn bộ mọi câu H1–H5.
+  Phép subst bảo toàn mọi lớp từ của token cũ, nên không liệt kê hết các cách
+  thay từ đa lớp có thể hợp lệ theo từng ngữ cảnh.
+- 61 ca khó bổ sung: 58 đạt, 3 không đạt theo phạm vi đã nêu trong report.md.
+  Các ca này kiểm số cây và cây lặp; bộ 51 và 649 còn đối chiếu từng cây chuẩn.
+- Không có truy vấn timeout trong những ca đã chạy. Cấu trúc DCG không có chu
+  trình đệ quy, phù hợp yêu cầu truy vấn với danh sách token hữu hạn phải dừng.
+
+2. LỖI CẦN ƯU TIÊN: HAI PP ĐỒNG THỜI
+
+Vị trí: grammar.pl dòng 12–17, kết hợp các luật vp có PP dòng 67–119.
+report.md dòng 37 tự giới hạn câu có nhiều PP nối tiếp là ngoài phạm vi.
+Nhưng S -> NP VP PP gọi VP có thể đã chứa một PP; vì vậy hai PP vẫn được nhận.
+
+Ba ca tái hiện (kỳ vọng 0 theo phạm vi báo cáo, thực tế đều có 1 cây):
+- ['lan','đọc','sách','ở','nhà','trong','lớp']
+- ['hôm nay',',','lan','nghỉ','ở','nhà','tại','thư viện']
+- ['lan','thích','đọc','sách','ở','nhà','tại','lớp']
+
+Cây thừa của ca đầu:
+s(np(pn(lan)),
+  vp(v('đọc'),np(n('sách')),pp(p('ở'),np(n('nhà')))),
+  pp(p('trong'),np(n('lớp'))))
+
+Hướng khắc phục: truyền thông tin VP đã có PP hay chưa; các luật S có PP chỉ
+nhận VP chưa có PP. Hoặc phân tầng VP thành phiên bản không PP và có PP.
+Phải giữ dạng cây phẳng và giữ đúng hai cây cho câu chỉ có một PP.
+Không kết luận chuỗi hai PP luôn sai trong tiếng Việt tự nhiên: đây là lỗi
+nhận rộng hơn phạm vi đã cam kết, có nguy cơ ảnh hưởng tập kiểm tra ẩn.
+
+3. CFG TRONG BÁO CÁO CHƯA TƯƠNG ỨNG ĐỦ CHẶT VỚI DCG
+
+Vị trí report.md dòng 76–80, 86, 146–160.
+NP -> NP ADJP cùng với NP -> N ADJP cho 'sách mới' hai cây khác nhau:
+  np(n('sách'),adjp(adj('mới')))              — đúng quy ước
+  np(np(n('sách')),adjp(adj('mới')))          — sai quy ước cho danh từ trần
+NP -> NP DEM cũng gặp vấn đề tương tự. VP -> V VP cho phép VP con rộng hơn
+dạng vp_bare mà quy ước cho phép. Báo cáo đã nhận diện hiện tượng, nhưng CFG
+ở bước 1 vẫn không bảo đảm mọi cây đúng dạng yêu cầu.
+
+Nên trình bày thêm CFG sau khi phân tầng, nêu rõ NP_BASE, NP_UNIT, VP_BARE,
+và đối chiếu DCG với CFG cuối này. Phân tầng hiện tại vừa loại đệ quy trái,
+vừa thu hẹp ngôn ngữ và tập cây; không chỉ là phép đổi tương đương giữ nguyên
+mọi cấu trúc của CFG ban đầu.
+
+Một dấu hiệu thu hẹp có thể bỏ sót tổ hợp H3 hợp lệ:
+- ['các','anh','sinh viên','đang','học'] => 0 cây
+- ['hai','anh','sinh viên','này','đang','học'] => 0 cây
+- ['những','anh','sinh viên','mới','đó','đang','học'] => 0 cây
+
+Nguyên nhân: grammar.pl dòng 24–27 cho DET theo sau bởi np_base, trong khi
+nhánh 'anh + person NP' chỉ nằm ở tầng np. Cụm 'các anh sinh viên' suy được
+từ CFG báo cáo và có thể dựng dạng np(det('các'),np(n('anh'),np(n('sinh viên')))).
+Đây là rủi ro thiếu bao phủ; đề không công bố rõ có chấm tổ hợp này hay không,
+nên chưa coi là lỗi chắc chắn trên bộ kiểm tra của giảng viên. Nếu mở rộng,
+cần làm bằng phân tầng có kiểm soát, tránh mở lại cây lồng sai và chuỗi lặp.
+
+4. SỐ LIỆU VÀ VÍ DỤ TRONG BÁO CÁO
+
+- report.md dòng 47 ghi '60 mệnh đề entry/2, 58 từ'. Đếm trực tiếp lexicon.pl:
+  62 mệnh đề entry/2, 60 atom khác nhau, 19 lớp từ, 4 mệnh đề unit_for/2.
+  Hai từ đa lớp là 'học' và 'thích'. Không sửa lexicon để khớp số liệu báo cáo.
+- grammar.pl thực có 60 mệnh đề DCG, không phải 56. Bảng 56 hàng trong báo
+  cáo là 56 luật CFG ban đầu; số DCG tăng do 2 luật cầu nối NP và 2 vp_bare.
+  Nên phân biệt '56 luật CFG' với '60 mệnh đề DCG' trong mô tả mã.
+- report.md dòng 103 dùng ví dụ 'đã chưa đọc sách'. Mã hiện nhận ví dụ này.
+  Đây là tổ hợp thời/thể–phủ định không tự nhiên trong ngữ cảnh trung tính;
+  nên dùng ví dụ rõ hơn như 'đã không đọc sách'. Quy ước cây cho ADVP và NEG
+  tùy chọn không tự quy định bảng cấm kết hợp, nên không tự xếp đây là lỗi
+  vi phạm đề và không đưa vào tỷ lệ ca thất bại đã xác nhận.
+- Tỷ lệ 100% trong báo cáo đúng với 51 ca hiện có. Tỷ lệ này không chứng minh
+  bao phủ tuyệt đối mọi tổ hợp H1–H5 hoặc bảo đảm kết quả tập kiểm tra ẩn.
+
+5. NHỮNG CA KHÓ ĐÃ QUA
+
+- 'Lan đang thích sách': đúng 1 cây, không lặp vì hai nhánh Type loại trừ nhau.
+- 'Lan thích học' và 'Lan thích học bài': mỗi câu đúng 1 cây; xử lý hai khung
+  động từ 'học' theo ngữ cảnh.
+- 'Lan thích đọc sách ở nhà': đúng 2 cây; PP không gắn vào VP con thứ ba.
+- 'Hôm qua, anh ấy đã không thích đọc một cuốn sách rất hay đó tại thư viện này':
+  đúng 2 cây, kết hợp thời gian, đại từ, phó từ, phủ định, VP bổ ngữ, số từ,
+  loại từ, tính từ mức độ, chỉ định từ và NP nơi chốn có chỉ định từ.
+- Sai 'sách này mới', 'sách này đó', 'sách mới cũ': đều 0 cây.
+- Sai 'hai tờ sách', 'quyển tạp chí', 'cuốn báo': đều 0 cây.
+- 'cái máy tính': bị bác bỏ đúng kho unit_for của bài; không dùng trực giác
+  tiếng Việt tự nhiên để tự ý mở thêm cặp loại từ ngoài từ vựng gốc.
+- Sai 'rất học', 'thích đang đọc sách', 'thích không đọc sách', 'thích thích
+  đọc sách': đều 0 cây theo quy ước VP bổ ngữ trần của đề.
+- Thiếu tân ngữ 'Lan đọc', thiếu chủ ngữ, thiếu dấu phẩy sau thời gian, phẩy
+  lặp, phẩy sai vị trí, hai trạng ngữ thời gian, từ ngoài từ vựng, tách sai
+  token 'mỉm cười', viết hoa và dấu chấm cuối: đều bị bác bỏ như kỳ vọng.
+
+6. MỨC ĐỘ HOÀN THIỆN BÀI NỘP
+
+Bố cục report.md đã có đủ các mục chính/phụ lục theo report_template.md và
+report_template.pdf. Nội dung phân tích Subcat, Class, Type, unit_for và hai
+cách gắn PP đúng hướng và có bằng chứng chạy thật.
+Chưa có report.pdf, tên/MSSV/lớp còn để chỗ trống. Chưa xác minh byte-for-byte
+của hai file lexicon.pl/corpus_seed.pl với bản tải từ giảng viên vì trong thư
+mục chỉ có một bản của mỗi file; PDF không cung cấp bản byte gốc để so sánh.
+
+7. TÁI CHẠY KIỂM TRA (từ thư mục NLP)
+
+swipl -q -s audit/review_tests.pl
+swipl -q -l audit/review_transformations.pl -g main_transformations
+python -X utf8 audit/summarize.py
+
+review_tests.pl chứa 61 ca khó và 6 quan sát về phạm vi; không sửa tests.pl.
+results.json lưu cây thực tế của 51 ca hiện có và 61 ca khó.
+systematic_results.json lưu 649 kết quả đối chiếu cây và 18 kiểm tra phái sinh.
+test_summary.txt tóm tắt kết quả chạy và cây thừa của 3 ca không đạt.
+
+Nhận xét tổng thể: DCG đang làm tốt trên dữ liệu công bố và một tập mở rộng
+đáng kể. Ưu tiên xử lý việc nhận hai PP, làm rõ CFG cuối cùng tương ứng DCG,
+sửa thống kê từ vựng; sau đó quyết định phạm vi tổ hợp định từ + danh từ xưng hô.
